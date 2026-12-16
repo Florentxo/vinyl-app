@@ -7,6 +7,8 @@ import {
   matchesDiscogsArtist,
   fetchDiscogsReleaseDetails,
   fetchRecordDetails,
+  groupReleasesByMaster,
+  summarizeRelease,
 } from "./discogs"
 
 describe("fetchRecordDetails", () => {
@@ -233,5 +235,55 @@ describe("mapDiscogsRelease", () => {
       formats: ["Vinyl", "LP"],
       coverUrl: "cover.jpg",
     })
+  })
+
+  it("keeps the master, country and label used to tell editions apart", () => {
+    expect(mapDiscogsRelease({ id: 5, title: "A - B", master_id: 77, country: "France", label: ["Virgin", "Other"] }, "")).toMatchObject({
+      masterId: 77,
+      country: "France",
+      label: "Virgin",
+    })
+    expect(mapDiscogsRelease({ id: 6, title: "A - B", master_id: 0 }, "").masterId).toBeUndefined()
+  })
+})
+
+describe("summarizeRelease", () => {
+  it("summarizes what tells a pressing from a reissue", () => {
+    expect(summarizeRelease({
+      country: "Japan",
+      released_formatted: "21 Feb 2004",
+      labels: [{ name: "Victor", catno: "none" }, { name: "Victor", catno: "VICL-61221" }],
+      formats: [{ qty: "2" }, { qty: "1" }],
+      community: { rating: { average: 4.46, count: 120 } },
+    })).toEqual({ label: "Victor", catno: "VICL-61221", country: "Japan", released: "21 Feb 2004", discs: 3, rating: 4.46, ratingCount: 120 })
+  })
+
+  it("leaves out what Discogs does not know", () => {
+    expect(summarizeRelease({ labels: [{ name: "Label", catno: "none" }], community: { rating: { average: 0, count: 0 } } }))
+      .toEqual({ label: "Label", catno: undefined, country: undefined, released: undefined, discs: undefined })
+  })
+
+  it("reads catalogue number and disc count from a search result", () => {
+    expect(mapDiscogsRelease({ id: 9, title: "A - B", catno: "ABC 1", formats: [{ qty: "2" }] }, "")).toMatchObject({ catno: "ABC 1", discs: 2 })
+    expect(mapDiscogsRelease({ id: 9, title: "A - B", catno: "none" }, "").catno).toBeUndefined()
+  })
+})
+
+describe("groupReleasesByMaster", () => {
+  const release = (id: number, formats: string[], masterId?: number) => ({ id, artist: "Daft Punk", album: "Discovery", year: "2001", formats, coverUrl: "", masterId })
+
+  it("groups editions of a master and shows a vinyl edition first", () => {
+    const groups = groupReleasesByMaster([
+      release(1, ["CD", "Album"], 10),
+      release(2, ["Vinyl", "LP"], 10),
+      release(3, ["Cassette"], 10),
+      release(4, ["Vinyl"], 20),
+    ], false)
+    expect(groups.map((group) => group.releases.map((r) => r.id))).toEqual([[2, 1, 3], [4]])
+  })
+
+  it("keeps releases without a master apart and can put vinyl albums first", () => {
+    const groups = groupReleasesByMaster([release(1, ["CD"]), release(2, ["CD"]), release(3, ['12"', "Single"])], true)
+    expect(groups.map((group) => group.releases[0].id)).toEqual([3, 1, 2])
   })
 })

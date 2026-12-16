@@ -3,7 +3,9 @@ import { colors } from "../../../theme"
 import { fetchRecordDetails } from "../utils/discogs"
 import type { DiscogsReleaseDetails } from "../utils/discogs"
 import Tracklist from "./Tracklist"
+import ReleaseSummaryList from "./ReleaseSummaryList"
 import { useRecordsStore } from "../store/recordsStore"
+import { isOffline } from "../../../shared/offline/cache"
 
 interface TracklistSectionProps {
   artist: string
@@ -36,7 +38,7 @@ export default function TracklistSection({ artist, album, recordId, discogsRelea
         void useRecordsStore.getState().syncGenre(recordId, style ? `${genre} / ${style}` : genre)
       })
       .catch(() => {
-        if (!controller.signal.aborted) setError("Could not load the tracklist. Please try again.")
+        if (!controller.signal.aborted) setError(isOffline() ? "This tracklist is not saved for offline use. Open it once while online." : "Could not load the tracklist. Please try again.")
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false)
@@ -51,6 +53,16 @@ export default function TracklistSection({ artist, album, recordId, discogsRelea
       <button type="button" onClick={() => setAttempt((current) => current + 1)}>Retry</button>
     </div>
   )
-  if (!details?.tracklist?.length) return <p style={{ color: colors.textTertiary, fontSize: "13px" }}>No tracklist found</p>
-  return <Tracklist tracks={details.tracklist} />
+  if (!details?.tracklist?.length) return (
+    <>
+      {details && <ReleaseSummaryList details={details} />}
+      <p style={{ color: colors.textTertiary, fontSize: "13px" }}>No tracklist found</p>
+    </>
+  )
+  return (
+    <>
+      <ReleaseSummaryList details={details} />
+      <Tracklist tracks={details.tracklist} artist={artist} album={album} />
+    </>
+  )
 }

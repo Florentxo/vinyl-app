@@ -61,6 +61,14 @@ export default function App() {
     if (user) fetchRecords()
   }, [user])
 
+  useEffect(() => {
+    const refreshWhenBackOnline = () => {
+      if (useRecordsStore.getState().offline && useAuthStore.getState().user) void fetchRecords()
+    }
+    window.addEventListener("online", refreshWhenBackOnline)
+    return () => window.removeEventListener("online", refreshWhenBackOnline)
+  }, [fetchRecords])
+
   return (
     <BrowserRouter>
       <Routes>

@@ -3,12 +3,16 @@ import { supabase } from "../../../services/supabase"
 import type { RecordPhoto, VinylRecord } from "../types/record"
 import { deleteAllRecordPhotos, signPaths } from "../services/recordPhotos"
 import { newId } from "../utils/id"
+import { useAuthStore } from "../../auth/store/authStore"
+import { cacheRecords, getCachedRecords, isNetworkFailure, isOffline } from "../../../shared/offline/cache"
 
 interface RecordsStore {
   records: VinylRecord[]
   selectedRecord: VinylRecord | null
   loading: boolean
   error: string | null
+  // True while showing the saved copy of the collection because the network was unreachable.
+  offline: boolean
 
   fetchRecords: () => Promise<boolean>
   setSelectedRecord: (record: VinylRecord | null) => void
@@ -30,6 +34,7 @@ function getErrorMessage(error: unknown, fallback: string) {
 }
 
 async function getCurrentUserId() {
+  if (isOffline()) throw new Error("You are offline. Reconnect to change your collection.")
   const { data, error } = await supabase.auth.getSession()
   if (error) throw error
   const userId = data.session?.user.id
@@ -42,10 +47,13 @@ export const useRecordsStore = create<RecordsStore>((set, get) => ({
   selectedRecord: null,
   loading: false,
   error: null,
+  offline: false,
 
   fetchRecords: async () => {
     set({ loading: true, error: null, records: [], selectedRecord: null })
+    const knownUserId = useAuthStore.getState().user?.id
     try {
+      if (isOffline()) throw new Error("offline")
       const userId = await getCurrentUserId()
       const { data, error } = await supabase
         .from("records")
@@ -56,14 +64,19 @@ export const useRecordsStore = create<RecordsStore>((set, get) => ({
       const coverPaths = records.flatMap((r) => r.cover_source === "custom" && r.custom_cover_path ? [r.custom_cover_path] : [])
       // A failure to sign covers must not hide the collection; it falls back to Discogs covers.
       const urls = await signPaths(coverPaths).catch(() => ({} as Record<string, string>))
-      set({
-        records: records.map((r) =>
-          r.custom_cover_path && urls[r.custom_cover_path] ? { ...r, custom_cover_url: urls[r.custom_cover_path] } : r
-        ),
-      })
+      const loaded = records.map((r) =>
+        r.custom_cover_path && urls[r.custom_cover_path] ? { ...r, custom_cover_url: urls[r.custom_cover_path] } : r
+      )
+      set({ records: loaded, offline: false })
+      cacheRecords(userId, loaded)
       return true
     } catch (error) {
-      set({ error: getErrorMessage(error, "Could not load your records.") })
+      const cached = knownUserId && isNetworkFailure(error) ? getCachedRecords(knownUserId) : null
+      if (cached) {
+        set({ records: cached, offline: true })
+        return true
+      }
+      set({ error: isNetworkFailure(error) ? "You are offline and no saved collection is available yet." : getErrorMessage(error, "Could not load your records.") })
       return false
     } finally {
       set({ loading: false })
@@ -215,3 +228,9 @@ export const useRecordsStore = create<RecordsStore>((set, get) => ({
     }
   },
 }))
+
+// Keep the saved copy in step with changes made online (add, delete, favorite...).
+useRecordsStore.subscribe((state, previous) => {
+  const userId = useAuthStore.getState().user?.id
+  if (userId && !state.loading && !state.offline && state.records !== previous.records) cacheRecords(userId, state.records)
+})

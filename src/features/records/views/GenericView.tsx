@@ -174,15 +174,6 @@ export default function GenericView({ title, type }: GenericViewProps) {
     await deleteRecord(selectedRecord.id)
   }
 
-  function getListenUrls(artist: string, album: string) {
-    const q = encodeURIComponent(`${artist} ${album}`)
-    return {
-      spotify: `spotify:search:${q}`,
-      youtube: `https://www.youtube.com/results?search_query=${q}`,
-      deezer: `https://www.deezer.com/search/${q}`,
-    }
-  }
-
   async function addOrMove(record: Omit<VinylRecord, "id" | "favorite" | "status">) {
     const existing = records.find(
       (r) =>
@@ -647,7 +638,6 @@ export default function GenericView({ title, type }: GenericViewProps) {
             }}
           >
             {(() => {
-              const urls = getListenUrls(selectedRecord.artist, selectedRecord.album)
               return (
                 <>
                   {/* HEADER */}
@@ -688,13 +678,6 @@ export default function GenericView({ title, type }: GenericViewProps) {
                       )}
                     </div>
                   )}
-
-                  {/* LISTEN ON */}
-                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                    <a href={urls.spotify} target="_blank" rel="noopener noreferrer" style={spotifyLinkStyle}>Spotify</a>
-                    <a href={urls.youtube} target="_blank" rel="noopener noreferrer" style={youtubeLinkStyle}>YouTube</a>
-                    <a href={urls.deezer} target="_blank" rel="noopener noreferrer" style={deezerLinkStyle}>Deezer</a>
-                  </div>
 
                   {/* TRACKLIST */}
                   <TracklistSection
@@ -1151,36 +1134,6 @@ const styleTagStyle = {
   borderRadius: "20px",
   padding: "4px 12px",
   fontSize: "12px",
-}
-
-const spotifyLinkStyle = {
-  background: colors.card,
-  color: colors.spotify,
-  borderRadius: "20px",
-  padding: "5px 12px",
-  fontSize: "12px",
-  textDecoration: "none" as const,
-  border: `1px solid ${colors.spotify}33`,
-}
-
-const youtubeLinkStyle = {
-  background: colors.card,
-  color: colors.youtube,
-  borderRadius: "20px",
-  padding: "5px 12px",
-  fontSize: "12px",
-  textDecoration: "none" as const,
-  border: `1px solid ${colors.youtube}33`,
-}
-
-const deezerLinkStyle = {
-  background: colors.card,
-  color: colors.deezer,
-  borderRadius: "20px",
-  padding: "5px 12px",
-  fontSize: "12px",
-  textDecoration: "none" as const,
-  border: `1px solid ${colors.deezer}33`,
 }
 
 const emptyStateStyle = {

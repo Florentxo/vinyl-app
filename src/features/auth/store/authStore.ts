@@ -1,6 +1,7 @@
 import { create } from "zustand"
 import { supabase } from "../../../services/supabase"
 import type { User } from "@supabase/supabase-js"
+import { cacheUser, clearOfflineCache, getCachedUser, isOffline } from "../../../shared/offline/cache"
 
 interface AuthStore {
   user: User | null
@@ -17,25 +18,31 @@ export const useAuthStore = create<AuthStore>((set) => ({
   loading: true,
 
   fetchUser: async () => {
-    const { data } = await supabase.auth.getSession()
-    set({ user: data.session?.user ?? null, loading: false })
+    const { data, error } = await supabase.auth.getSession()
+    let user = data.session?.user ?? null
+    // Offline, the session cannot be refreshed: fall back to the last known user to open the saved collection.
+    if (!user && (error || isOffline())) user = getCachedUser()
+    else if (user) cacheUser(user)
+    set({ user, loading: false })
   },
 
   setUser: (user) => set({ user }),
 
   signUp: async (email, password) => {
-    const { error } = await supabase.auth.signUp({ email, password })
+    const { error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } })
     return error ? error.message : null
   },
 
   signIn: async (email, password) => {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password })
     if (error) return error.message
+    cacheUser(data.user)
     set({ user: data.user })
     return null
   },
 
   signOut: async () => {
+    clearOfflineCache()
     await supabase.auth.signOut()
     set({ user: null })
   },

@@ -29,10 +29,6 @@ export default function DetailsPanel({ onClose }: DetailsPanelProps) {
     if (deleted) setSelectedRecord(null)
   }
 
-  const spotifyUrl = `spotify:search:${encodeURIComponent(`${selectedRecord.artist} ${selectedRecord.album}`)}`
-  const youtubeUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(`${selectedRecord.artist} ${selectedRecord.album}`)}`
-  const deezerUrl = `https://www.deezer.com/search/${encodeURIComponent(`${selectedRecord.artist} ${selectedRecord.album}`)}`
-
   return (
     <div style={{
       width: "260px",
@@ -130,43 +126,6 @@ export default function DetailsPanel({ onClose }: DetailsPanelProps) {
             )}
           </div>
         )}
-
-        {/* LISTEN ON */}
-        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-          <a href={spotifyUrl} target="_blank" rel="noopener noreferrer" style={{
-            background: colors.card,
-            color: colors.spotify,
-            borderRadius: "20px",
-            padding: "5px 12px",
-            fontSize: "12px",
-            textDecoration: "none" as const,
-            border: `1px solid ${colors.spotify}33`,
-          }}>
-            Spotify
-          </a>
-          <a href={youtubeUrl} target="_blank" rel="noopener noreferrer" style={{
-            background: colors.card,
-            color: colors.youtube,
-            borderRadius: "20px",
-            padding: "5px 12px",
-            fontSize: "12px",
-            textDecoration: "none" as const,
-            border: `1px solid ${colors.youtube}33`,
-          }}>
-            YouTube
-          </a>
-          <a href={deezerUrl} target="_blank" rel="noopener noreferrer" style={{
-            background: colors.card,
-            color: colors.deezer,
-            borderRadius: "20px",
-            padding: "5px 12px",
-            fontSize: "12px",
-            textDecoration: "none" as const,
-            border: `1px solid ${colors.deezer}33`,
-          }}>
-            Deezer
-          </a>
-        </div>
 
         {/* TRACKLIST */}
         <TracklistSection

@@ -1,12 +1,14 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { Check, ListMusic, Plus } from "lucide-react"
 import Tracklist from "./Tracklist"
+import ReleaseSummaryList from "./ReleaseSummaryList"
 import type { VinylRecord } from "../types/record"
 import { colors } from "../../../theme"
 import {
   buildDiscogsArtistSearchUrl,
   buildDiscogsSearchUrl,
   fetchDiscogsReleaseDetails,
+  groupReleasesByMaster,
   mapDiscogsRelease,
   matchesDiscogsArtist,
 } from "../utils/discogs"
@@ -32,27 +34,33 @@ interface VinylSearchProps {
 const DISCOGS_TOKEN = import.meta.env.VITE_DISCOGS_TOKEN
 const releaseCache = new Map<string, { releases: Release[]; nextPage: number | null }>()
 const formatOptions = ["Vinyl", "LP", '12"', '7"', "CD", "Cassette"]
+const DEFAULT_FORMAT = "Vinyl"
 
-const tracklistCache = new Map<number, DiscogsReleaseDetails["tracklist"]>()
+const detailsCache = new Map<number, DiscogsReleaseDetails>()
 
-function ReleaseTracks({ releaseId }: { releaseId: number }) {
-  const [tracks, setTracks] = useState(() => tracklistCache.get(releaseId))
+function releaseMeta(release: Release) {
+  return [release.label, release.catno, release.country, release.discs && release.discs > 1 ? `${release.discs} discs` : ""].filter(Boolean).join(" · ")
+}
+
+function ReleaseDetails({ releaseId, artist, album }: { releaseId: number; artist: string; album: string }) {
+  const [details, setDetails] = useState(() => detailsCache.get(releaseId))
   const [error, setError] = useState(false)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
-    if (tracklistCache.has(releaseId)) {
-      setTracks(tracklistCache.get(releaseId))
+    const cached = detailsCache.get(releaseId)
+    if (cached) {
+      setDetails(cached)
       return
     }
     const controller = new AbortController()
-    setTracks(undefined)
+    setDetails(undefined)
     setError(false)
     fetchDiscogsReleaseDetails(releaseId, DISCOGS_TOKEN, controller.signal)
-      .then((details) => {
+      .then((loaded) => {
         if (controller.signal.aborted) return
-        tracklistCache.set(releaseId, details.tracklist ?? [])
-        setTracks(details.tracklist ?? [])
+        detailsCache.set(releaseId, loaded)
+        setDetails(loaded)
       })
       .catch(() => {
         if (!controller.signal.aborted) setError(true)
@@ -63,14 +71,20 @@ function ReleaseTracks({ releaseId }: { releaseId: number }) {
   if (error) {
     return (
       <div role="alert">
-        <p style={errorStyle}>Could not load the tracklist.</p>
+        <p style={errorStyle}>Could not load the details.</p>
         <button type="button" onClick={() => setAttempt((current) => current + 1)}>Retry</button>
       </div>
     )
   }
-  if (!tracks) return <p role="status" style={messageStyle}>Loading tracklist...</p>
-  if (tracks.length === 0) return <p style={messageStyle}>No tracklist found</p>
-  return <Tracklist tracks={tracks} />
+  if (!details) return <p role="status" style={messageStyle}>Loading details...</p>
+  return (
+    <>
+      <ReleaseSummaryList details={details} />
+      {details.tracklist && details.tracklist.length > 0
+        ? <Tracklist tracks={details.tracklist} artist={artist} album={album} />
+        : <p style={messageStyle}>No tracklist found</p>}
+    </>
+  )
 }
 
 export default function VinylSearch({ onAdd, isMobile = false, initialArtist = "", initialAlbum = "", alternates }: VinylSearchProps) {
@@ -87,7 +101,7 @@ export default function VinylSearch({ onAdd, isMobile = false, initialArtist = "
   const [loadingArtists, setLoadingArtists] = useState(false)
   const [artistSearchError, setArtistSearchError] = useState("")
   const [albumQuery, setAlbumQuery] = useState(initialAlbum)
-  const [format, setFormat] = useState("")
+  const [format, setFormat] = useState(DEFAULT_FORMAT)
   const [fallbackNote, setFallbackNote] = useState("")
   const [triedSearches, setTriedSearches] = useState<string[]>([])
   const [releases, setReleases] = useState<Release[]>([])
@@ -97,6 +111,7 @@ export default function VinylSearch({ onAdd, isMobile = false, initialArtist = "
   const [addingId, setAddingId] = useState<number | null>(null)
   const [addError, setAddError] = useState("")
   const [expandedId, setExpandedId] = useState<number | null>(null)
+  const [openEditions, setOpenEditions] = useState<Set<string>>(new Set())
   const [error, setError] = useState("")
 
   useLayoutEffect(() => {
@@ -368,7 +383,7 @@ export default function VinylSearch({ onAdd, isMobile = false, initialArtist = "
       setArtistQuery("")
       setSelectedArtist(null)
       setAlbumQuery("")
-      setFormat("")
+      setFormat(DEFAULT_FORMAT)
       setReleases([])
       setNextPage(null)
     } catch {
@@ -380,6 +395,57 @@ export default function VinylSearch({ onAdd, isMobile = false, initialArtist = "
 
   const hasArtistQuery = artistQuery.trim().length >= 2 && !selectedArtist
   const canSearch = artistQuery.trim().length >= 2 || albumQuery.trim().length >= 2
+  // A scan already ranks results by similarity, which must stay in front of the vinyl preference.
+  const rankedByScan = Boolean(initialArtist || initialAlbum) && artistQuery === initialArtist && albumQuery === initialAlbum && !selectedArtist
+  const groups = useMemo(() => groupReleasesByMaster(releases, !rankedByScan && format === ""), [releases, rankedByScan, format])
+
+  function renderRelease(release: Release, best: boolean, edition = false) {
+    return (
+      <>
+        <div style={releaseRowStyle}>
+          {release.coverUrl ? (
+            <img src={release.coverUrl} alt="" style={coverStyle} />
+          ) : (
+            <span style={coverPlaceholderStyle} aria-hidden="true">♪</span>
+          )}
+          <span style={releaseInfoStyle}>
+            {!edition && <strong style={albumStyle}>{release.album}</strong>}
+            {!edition && <span style={artistStyle}>{release.artist}</span>}
+            <span style={edition ? albumStyle : formatStyle}>
+              {[release.year, ...release.formats].filter(Boolean).join(" · ")}
+            </span>
+            {releaseMeta(release) && <span style={formatStyle}>{releaseMeta(release)}</span>}
+          </span>
+          {best && <Check size={18} color={colors.accent} aria-label="Best match" role="img" style={{ flexShrink: 0 }} />}
+          <button
+            type="button"
+            aria-label={`${expandedId === release.id ? "Hide" : "Show"} details and tracks of ${release.album}`}
+            aria-expanded={expandedId === release.id}
+            title="Details and tracklist"
+            onClick={() => setExpandedId((current) => current === release.id ? null : release.id)}
+            style={tracksButtonStyle}
+          >
+            <ListMusic size={18} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-label={`Add ${release.album} by ${release.artist}`}
+            title="Add to my records"
+            disabled={addingId !== null}
+            onClick={() => { void addRelease(release) }}
+            style={addButtonStyle}
+          >
+            {addingId === release.id ? "…" : <Plus size={18} aria-hidden="true" />}
+          </button>
+        </div>
+        {expandedId === release.id && (
+          <div style={tracksPanelStyle}>
+            <ReleaseDetails releaseId={release.id} artist={release.artist} album={release.album} />
+          </div>
+        )}
+      </>
+    )
+  }
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "10px", minHeight: 0, flex: 1 }}>
@@ -473,50 +539,38 @@ export default function VinylSearch({ onAdd, isMobile = false, initialArtist = "
           aria-label="Search results"
           style={{ ...resultsStyle, flex: "1 1 0", minHeight: "140px" }}
         >
-          {releases.map((release, index) => (
-            <div key={release.id} style={{ ...releaseItemStyle, borderColor: index === 0 ? colors.accent : colors.border }}>
-              <div style={releaseRowStyle}>
-                {release.coverUrl ? (
-                  <img src={release.coverUrl} alt="" style={coverStyle} />
-                ) : (
-                  <span style={coverPlaceholderStyle} aria-hidden="true">♪</span>
+          {groups.map((group, index) => {
+            const [main, ...otherEditions] = group.releases
+            const editionsOpen = openEditions.has(group.key)
+            return (
+              <div key={group.key} style={{ ...releaseItemStyle, borderColor: index === 0 ? colors.accent : colors.border }}>
+                {renderRelease(main, index === 0)}
+                {otherEditions.length > 0 && (
+                  <>
+                    <button
+                      type="button"
+                      aria-expanded={editionsOpen}
+                      onClick={() => setOpenEditions((current) => {
+                        const next = new Set(current)
+                        if (!next.delete(group.key)) next.add(group.key)
+                        return next
+                      })}
+                      style={editionsButtonStyle}
+                    >
+                      {editionsOpen ? "Hide" : "See"} {otherEditions.length} other {otherEditions.length === 1 ? "edition" : "editions"}
+                    </button>
+                    {editionsOpen && (
+                      <div style={editionsListStyle}>
+                        {otherEditions.map((edition) => (
+                          <div key={edition.id}>{renderRelease(edition, false, true)}</div>
+                        ))}
+                      </div>
+                    )}
+                  </>
                 )}
-                <span style={releaseInfoStyle}>
-                  <strong style={albumStyle}>{release.album}</strong>
-                  <span style={artistStyle}>{release.artist}</span>
-                  <span style={formatStyle}>
-                    {[release.year, ...release.formats].filter(Boolean).join(" · ")}
-                  </span>
-                </span>
-                {index === 0 && <Check size={18} color={colors.accent} aria-label="Best match" role="img" style={{ flexShrink: 0 }} />}
-                <button
-                  type="button"
-                  aria-label={`${expandedId === release.id ? "Hide" : "Show"} tracks of ${release.album}`}
-                  aria-expanded={expandedId === release.id}
-                  title="Tracklist"
-                  onClick={() => setExpandedId((current) => current === release.id ? null : release.id)}
-                  style={tracksButtonStyle}
-                >
-                  <ListMusic size={18} aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Add ${release.album} by ${release.artist}`}
-                  title="Add to my records"
-                  disabled={addingId !== null}
-                  onClick={() => { void addRelease(release) }}
-                  style={addButtonStyle}
-                >
-                  {addingId === release.id ? "…" : <Plus size={18} aria-hidden="true" />}
-                </button>
               </div>
-              {expandedId === release.id && (
-                <div style={tracksPanelStyle}>
-                  <ReleaseTracks releaseId={release.id} />
-                </div>
-              )}
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
       {addError && <p role="alert" style={errorStyle}>{addError}</p>}
@@ -610,6 +664,25 @@ const tracksPanelStyle = {
   marginTop: "8px",
   maxHeight: "240px",
   overflowY: "auto" as const,
+}
+
+const editionsButtonStyle = {
+  marginTop: "6px",
+  padding: "4px 0",
+  border: "none",
+  background: "transparent",
+  color: colors.accent,
+  fontSize: "12px",
+  cursor: "pointer",
+}
+
+const editionsListStyle = {
+  display: "flex",
+  flexDirection: "column" as const,
+  gap: "8px",
+  marginTop: "6px",
+  paddingTop: "8px",
+  borderTop: `1px solid ${colors.border}`,
 }
 
 const coverStyle = {

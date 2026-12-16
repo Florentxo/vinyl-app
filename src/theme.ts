@@ -16,9 +16,5 @@ export const colors = {
   accentBg: "#C1502E1A",
   favorite: "#D9A23B",
 
-  spotify: "#1DB954",
-  youtube: "#B5832A",
-  deezer: "#8A6FB0",
-
   danger: "#B25B4F",
 }

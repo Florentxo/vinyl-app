@@ -5,6 +5,12 @@ export interface Release {
   year: string
   formats: string[]
   coverUrl: string
+  // Releases sharing a master are editions (pressings, reissues, other formats) of the same album.
+  masterId?: number
+  country?: string
+  label?: string
+  catno?: string
+  discs?: number
 }
 
 export interface DiscogsReleaseResult {
@@ -12,8 +18,40 @@ export interface DiscogsReleaseResult {
   title: string
   year?: number | string
   format?: string[] | string
+  formats?: { qty?: string | number }[]
   cover_image?: string
   thumb?: string
+  master_id?: number
+  country?: string
+  label?: string[]
+  catno?: string
+}
+
+export interface ReleaseGroup {
+  key: string
+  releases: Release[]
+}
+
+export function isVinylRelease(release: Pick<Release, "formats">) {
+  return release.formats.some((format) => /^(vinyl|lp|\d+"|\d+ ?inch)$/i.test(format.trim()))
+}
+
+// Editions of one album become a single group whose first release is the one to show: a vinyl edition when there is one.
+export function groupReleasesByMaster(releases: Release[], vinylFirst: boolean): ReleaseGroup[] {
+  const groups = new Map<string, Release[]>()
+  for (const release of releases) {
+    const key = release.masterId ? `master-${release.masterId}` : `release-${release.id}`
+    const group = groups.get(key)
+    if (group) group.push(release)
+    else groups.set(key, [release])
+  }
+
+  const result = [...groups].map(([key, editions]) => ({
+    key,
+    releases: [...editions.filter(isVinylRelease), ...editions.filter((release) => !isVinylRelease(release))],
+  }))
+  if (!vinylFirst) return result
+  return [...result.filter((group) => isVinylRelease(group.releases[0])), ...result.filter((group) => !isVinylRelease(group.releases[0]))]
 }
 
 export interface DiscogsSearchCriteria {
@@ -34,6 +72,8 @@ export interface DiscogsTrack {
   duration?: string
   type_?: string
   sub_tracks?: DiscogsTrack[]
+  // Present on compilations, where the album artist is "Various".
+  artists?: { name: string }[]
 }
 
 export interface DiscogsReleaseDetails {
@@ -41,6 +81,50 @@ export interface DiscogsReleaseDetails {
   styles?: string[]
   images?: { uri?: string }[]
   tracklist?: DiscogsTrack[]
+  country?: string
+  released?: string
+  released_formatted?: string
+  labels?: { name?: string; catno?: string }[]
+  formats?: { qty?: string | number }[]
+  community?: { rating?: { average?: number; count?: number } }
+}
+
+export interface ReleaseSummary {
+  label?: string
+  catno?: string
+  country?: string
+  released?: string
+  discs?: number
+  rating?: number
+  ratingCount?: number
+}
+
+// Discogs writes "none" when a label has no catalogue number.
+function realCatno(catno?: string) {
+  const value = catno?.trim()
+  return value && !/^none$/i.test(value) ? value : undefined
+}
+
+export function countDiscs(formats?: { qty?: string | number }[]) {
+  const total = (formats ?? []).reduce((sum, format) => {
+    const qty = Number(format.qty)
+    return sum + (Number.isFinite(qty) && qty > 0 ? qty : 0)
+  }, 0)
+  return total > 0 ? total : undefined
+}
+
+// What tells an original pressing from a reissue, taken from the full release.
+export function summarizeRelease(details: DiscogsReleaseDetails): ReleaseSummary {
+  const label = details.labels?.find((item) => item.name)
+  const rating = details.community?.rating
+  return {
+    label: label?.name,
+    catno: realCatno(details.labels?.find((item) => realCatno(item.catno))?.catno),
+    country: details.country,
+    released: details.released_formatted || details.released || undefined,
+    discs: countDiscs(details.formats),
+    ...(rating?.average && rating.count ? { rating: rating.average, ratingCount: rating.count } : {}),
+  }
 }
 
 export async function fetchDiscogsReleaseDetails(id: number, token?: string, signal?: AbortSignal): Promise<DiscogsReleaseDetails> {
@@ -146,5 +230,10 @@ export function mapDiscogsRelease(release: DiscogsReleaseResult, fallbackArtist:
     year: release.year?.toString() ?? "",
     formats,
     coverUrl: release.cover_image || release.thumb || "",
+    ...(release.master_id ? { masterId: release.master_id } : {}),
+    ...(release.country ? { country: release.country } : {}),
+    ...(release.label?.[0] ? { label: release.label[0] } : {}),
+    ...(realCatno(release.catno) ? { catno: realCatno(release.catno) } : {}),
+    ...(countDiscs(release.formats) ? { discs: countDiscs(release.formats) } : {}),
   }
 }

@@ -2,12 +2,13 @@ import { useState } from "react"
 import { useNavigate, Link } from "react-router-dom"
 import { useAuthStore } from "../store/authStore"
 import { APP_NAME } from "../../../config"
+import { authUrlError } from "../../../services/supabase"
 import { colors } from "../../../theme"
 
 export default function LoginView() {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
-  const [error, setError] = useState("")
+  const [error, setError] = useState(authUrlError)
 
   const signIn = useAuthStore((state) => state.signIn)
   const navigate = useNavigate()
