@@ -55,8 +55,9 @@ export default function RecordsToolbar({ filters, sortOrder, onSortChange, group
 
 const toolbarStyle = {
   display: "flex",
+  flexWrap: "wrap" as const,
   alignItems: "center",
-  gap: "12px",
+  gap: "4px 12px",
   width: "100%",
   minWidth: 0,
   marginTop: "10px",

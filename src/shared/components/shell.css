@@ -4,9 +4,25 @@
 .app-shell {
   display: flex;
   height: 100vh;
+  box-sizing: border-box;
+  /* The status bar is translucent (viewport-fit=cover): keep the content below it. */
+  padding-top: var(--safe-top);
   background: var(--color-bg);
   overflow: hidden;
   position: relative;
+}
+
+/* Dark band behind the status bar so its white text stays readable. */
+.app-shell::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--safe-top);
+  background: #151515;
+  z-index: 200;
+  pointer-events: none;
 }
 
 .app-shell__main {
