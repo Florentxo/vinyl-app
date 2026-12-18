@@ -1,0 +1,207 @@
+/* Layout shell: page frame, sidebar, mobile tab bar and details panel. Colors come from the
+   --color-* variables that theme.ts writes on :root. */
+
+.app-shell {
+  display: flex;
+  height: 100vh;
+  background: var(--color-bg);
+  overflow: hidden;
+  position: relative;
+}
+
+.app-shell__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-shell__offline {
+  background: var(--color-text-muted);
+  color: var(--color-card);
+  font-size: 13px;
+  padding: 6px 12px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+/* Tablets: the details panel floats over the list instead of squeezing it. */
+.app-shell__drawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  display: flex;
+  box-shadow: -8px 0 24px rgba(58, 46, 34, 0.18);
+}
+
+/* ---------- Sidebar (desktop and tablet) ---------- */
+
+.sidebar {
+  width: 160px;
+  background: var(--color-bg-secondary);
+  padding: 20px 12px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+  overflow: hidden;
+  transition: width 0.2s ease;
+}
+
+.sidebar--collapsed {
+  width: 64px;
+}
+
+.sidebar__logo {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 24px;
+  flex-shrink: 0;
+}
+
+.sidebar--collapsed .sidebar__logo {
+  width: 40px;
+  height: 40px;
+}
+
+.sidebar__logo img {
+  width: 100%;
+  height: 100%;
+  border-radius: 12px;
+  display: block;
+  object-fit: cover;
+}
+
+.sidebar__logo-edit {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  padding: 0;
+}
+
+.sidebar__spacer {
+  flex: 1;
+}
+
+.sidebar__item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-text-tertiary);
+  font-size: 14px;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+
+.sidebar--collapsed .sidebar__item {
+  justify-content: center;
+  padding: 10px 0;
+}
+
+.sidebar__item svg {
+  flex-shrink: 0;
+}
+
+.sidebar__item:hover,
+.sidebar__item:focus-visible {
+  background: var(--color-accent-bg);
+}
+
+.sidebar__link {
+  color: var(--color-text-secondary);
+}
+
+.sidebar__link.active,
+.sidebar__link.active:hover {
+  background: var(--color-accent);
+  color: var(--color-card);
+}
+
+/* ---------- Mobile tab bar ---------- */
+
+.tab-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: calc(var(--tab-bar-height) + var(--safe-bottom));
+  box-sizing: border-box;
+  padding-bottom: var(--safe-bottom);
+  background: var(--color-bg-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  border-top: 1px solid var(--color-border);
+  z-index: 100;
+}
+
+.tab-bar__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  background: none;
+  border: none;
+  color: var(--color-text-tertiary);
+  font-size: 11px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.tab-bar__item.active {
+  color: var(--color-accent);
+}
+
+/* ---------- Details panel (desktop and tablet) ---------- */
+
+.details-panel {
+  position: relative;
+  flex-shrink: 0;
+  background: var(--color-bg-secondary);
+  border-left: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: details-slide-in 0.2s ease-out;
+}
+
+.details-panel__resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 6px;
+  z-index: 1;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.details-panel__resize:hover,
+.details-panel__resize:focus-visible,
+.details-panel__resize[data-dragging="true"] {
+  background: var(--color-accent-bg);
+}

@@ -1,0 +1,79 @@
+/* Toolbar controls above the records list. Colors come from the --color-* variables set by theme.ts. */
+
+.icon-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-primary);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.icon-button:hover,
+.icon-button:focus-visible {
+  background: var(--color-accent-bg);
+}
+
+.icon-button--active {
+  color: var(--color-accent);
+}
+
+.view-toggle {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+}
+
+.view-toggle .icon-button {
+  color: var(--color-text-muted);
+}
+
+.view-toggle .icon-button[aria-pressed="true"] {
+  background: var(--color-accent-bg);
+  color: var(--color-accent);
+}
+
+.option-menu__list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  width: 180px;
+  z-index: 40;
+  max-height: min(220px, 45vh);
+  overflow-y: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-card);
+  box-shadow: 0 8px 20px rgba(58, 46, 34, 0.16);
+}
+
+.option-menu__item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 40px;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: 14px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.option-menu__item:hover,
+.option-menu__item:focus-visible {
+  background: var(--color-card-hover);
+}
+
+.option-menu__item[aria-checked="true"] {
+  background: var(--color-accent-bg);
+}

@@ -10,6 +10,9 @@ export interface VinylRecord {
   // Signed URL resolved on the client; never persisted.
   custom_cover_url?: string
   discogs_release_id?: number | null
+  // Discogs artist the record was added under, with its canonical name (not the credit printed on the sleeve).
+  discogs_artist_id?: number | null
+  discogs_artist_name?: string | null
   favorite: boolean
   status: "owned" | "wishlist"
 }

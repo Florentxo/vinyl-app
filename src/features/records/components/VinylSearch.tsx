@@ -5,6 +5,7 @@ import ReleaseSummaryList from "./ReleaseSummaryList"
 import type { VinylRecord } from "../types/record"
 import { colors } from "../../../theme"
 import {
+  artistFromRelease,
   buildDiscogsArtistSearchUrl,
   buildDiscogsSearchUrl,
   fetchDiscogsReleaseDetails,
@@ -369,10 +370,16 @@ export default function VinylSearch({ onAdd, isMobile = false, initialArtist = "
     const primaryStyle = details?.styles?.[0] ?? ""
     const genre = primaryStyle ? `${primaryGenre} / ${primaryStyle}` : primaryGenre
     const coverUrl = details?.images?.[0]?.uri || release.coverUrl
+    // The picked suggestion wins; otherwise the release's own credit (scan, free-text search).
+    const discogsArtist = selectedArtist
+      ? { id: selectedArtist.id, name: selectedArtist.title }
+      : details ? artistFromRelease(details) : null
 
     try {
       const added = await onAdd({
         discogs_release_id: release.id,
+        // Only sent when known, so records keep working before the columns exist.
+        ...(discogsArtist ? { discogs_artist_id: discogsArtist.id, discogs_artist_name: discogsArtist.name } : {}),
         artist: release.artist,
         album: release.album,
         year: release.year,

@@ -18,3 +18,10 @@ export const colors = {
 
   danger: "#B25B4F",
 }
+
+const toVariableName = (key: string) => `--color-${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`
+
+// Exposes every color as a CSS variable (bgSecondary -> --color-bg-secondary) so stylesheets share this palette.
+export function applyThemeVariables(root: HTMLElement = document.documentElement) {
+  for (const [key, value] of Object.entries(colors)) root.style.setProperty(toVariableName(key), value)
+}

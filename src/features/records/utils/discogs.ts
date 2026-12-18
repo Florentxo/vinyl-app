@@ -77,6 +77,8 @@ export interface DiscogsTrack {
 }
 
 export interface DiscogsReleaseDetails {
+  // Credited artists: `name` is the canonical Discogs name, `anv` the spelling printed on the sleeve.
+  artists?: { id?: number; name?: string; anv?: string }[]
   genres?: string[]
   styles?: string[]
   images?: { uri?: string }[]
@@ -125,6 +127,17 @@ export function summarizeRelease(details: DiscogsReleaseDetails): ReleaseSummary
     discs: countDiscs(details.formats),
     ...(rating?.average && rating.count ? { rating: rating.average, ratingCount: rating.count } : {}),
   }
+}
+
+const VARIOUS_ARTISTS_ID = 194
+
+// The single artist a release is credited to. Collaborations and "Various" compilations have no one artist to group under.
+export function artistFromRelease(details: DiscogsReleaseDetails): { id: number; name: string } | null {
+  const artists = details.artists ?? []
+  if (artists.length !== 1) return null
+  const [artist] = artists
+  if (!artist.id || !artist.name || artist.id === VARIOUS_ARTISTS_ID) return null
+  return { id: artist.id, name: artist.name }
 }
 
 export async function fetchDiscogsReleaseDetails(id: number, token?: string, signal?: AbortSignal): Promise<DiscogsReleaseDetails> {

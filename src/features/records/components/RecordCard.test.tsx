@@ -103,14 +103,40 @@ describe("RecordCard actions", () => {
     expect(renderCard(record)).not.toContain('aria-label="Edit cover"')
   })
 
-  it("shows the album as the title with the artist below", () => {
+  it("shows the artist as the title with the album below, like the grid", () => {
     const html = renderCard(record)
-    expect(html.indexOf("Cross")).toBeLessThan(html.indexOf("Justice"))
+    expect(html.indexOf("Justice")).toBeLessThan(html.indexOf("Cross"))
+  })
+
+  it("leaves the artist out when a group heading already shows it", () => {
+    const text = (hideArtist: boolean, compact: boolean) => renderToStaticMarkup(
+      <RecordCard item={record} isSelected={false} actionsOpen={false} showColumns compact={compact} hideArtist={hideArtist}
+        onActionsOpenChange={() => {}} onSelect={() => {}} onToggleFlag={() => true}
+        onChangeStatus={() => true} onDelete={() => true} />
+    ).replace(/<[^>]*>/g, " ")
+    for (const compact of [false, true]) {
+      expect(text(false, compact)).toContain("Justice")
+      expect(text(true, compact)).not.toContain("Justice")
+      expect(text(true, compact)).toContain("Cross")
+    }
+  })
+
+  it("drops the cover placeholder and tightens the row in compact mode", () => {
+    const render = (compact: boolean) => renderToStaticMarkup(
+      <RecordCard item={record} isSelected={false} actionsOpen={false} showColumns compact={compact}
+        onActionsOpenChange={() => {}} onSelect={() => {}} onToggleFlag={() => true}
+        onChangeStatus={() => true} onDelete={() => true} />
+    )
+    expect(render(false)).toContain("♪")
+    expect(render(true)).not.toContain("♪")
+    expect(render(true)).toContain("padding:6px 44px 6px 12px")
+    expect(render(true)).toContain("Cross")
+    expect(render(true)).toContain("Justice")
   })
 
   it("adds year and genre columns only when columns are enabled", () => {
     const compact = renderCard(record).replace(/<[^>]*>/g, " ")
-    expect(compact).toContain("Justice • 2007")
+    expect(compact).toContain("Cross • 2007")
     expect(compact).not.toContain("Electronic")
 
     const wide = renderToStaticMarkup(

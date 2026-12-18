@@ -4,16 +4,23 @@ import { useRecordsStore } from "../../features/records/store/recordsStore"
 import TracklistSection from "../../features/records/components/TracklistSection"
 import RecordPhotosDialog from "../../features/records/components/RecordPhotosDialog"
 import { getDisplayCover } from "../../features/records/utils/photos"
+import { useResizablePanelWidth } from "../hooks/useResizablePanelWidth"
+import { useEscapeToClose } from "../hooks/useEscapeToClose"
 import { colors } from "../../theme"
+import "./shell.css"
 
 interface DetailsPanelProps {
   onClose: () => void
+  // Wider default for a panel that floats over the content instead of sharing the row.
+  overlay?: boolean
 }
 
-export default function DetailsPanel({ onClose }: DetailsPanelProps) {
+export default function DetailsPanel({ onClose, overlay = false }: DetailsPanelProps) {
   const selectedRecord = useRecordsStore((state) => state.selectedRecord)
   const setSelectedRecord = useRecordsStore((state) => state.setSelectedRecord)
   const deleteRecord = useRecordsStore((state) => state.deleteRecord)
+  const { width, dragging, handleProps } = useResizablePanelWidth(overlay ? 340 : 260)
+  useEscapeToClose(onClose)
 
   const [genre, setGenre] = useState("")
   const [style, setStyle] = useState("")
@@ -30,15 +37,8 @@ export default function DetailsPanel({ onClose }: DetailsPanelProps) {
   }
 
   return (
-    <div style={{
-      width: "260px",
-      flexShrink: 0,
-      background: colors.bgSecondary,
-      borderLeft: `1px solid ${colors.border}`,
-      display: "flex",
-      flexDirection: "column",
-      overflow: "hidden",
-    }}>
+    <div className="details-panel" style={{ width: `${width}px` }}>
+      <div {...handleProps} className="details-panel__resize" data-dragging={dragging} />
 
       {/* HEADER */}
       <div style={{

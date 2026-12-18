@@ -10,6 +10,7 @@ import SignupView from "./features/auth/views/SignupView"
 
 import { useAuthStore } from "./features/auth/store/authStore"
 import { useRecordsStore } from "./features/records/store/recordsStore"
+import { useArtistBackfill } from "./features/records/hooks/useArtistBackfill"
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const user = useAuthStore((state) => state.user)
@@ -52,6 +53,7 @@ export default function App() {
   const fetchUser = useAuthStore((state) => state.fetchUser)
   const fetchRecords = useRecordsStore((state) => state.fetchRecords)
   const user = useAuthStore((state) => state.user)
+  useArtistBackfill()
 
   useEffect(() => {
     fetchUser()

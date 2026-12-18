@@ -3,7 +3,17 @@ import { MoreHorizontal, Pencil, Plus, Star, Trash2 } from "lucide-react"
 import type { VinylRecord } from "../types/record"
 import { colors } from "../../../theme"
 import { getDisplayCover } from "../utils/photos"
-import { LIST_COLUMN_GAP, LIST_COLUMNS, LIST_COVER_SIZE, LIST_ROW_PADDING_LEFT, LIST_ROW_PADDING_RIGHT } from "../utils/listLayout"
+import {
+  COMPACT_COLUMNS,
+  COMPACT_COLUMNS_NARROW,
+  COMPACT_COLUMNS_NARROW_NO_ARTIST,
+  COMPACT_ROW_PADDING_Y,
+  LIST_COLUMN_GAP,
+  LIST_COLUMNS,
+  LIST_COVER_SIZE,
+  LIST_ROW_PADDING_LEFT,
+  LIST_ROW_PADDING_RIGHT,
+} from "../utils/listLayout"
 
 type ActionResult = boolean | void | Promise<boolean | void>
 
@@ -17,11 +27,15 @@ interface RecordCardProps {
   onChangeStatus: (item: VinylRecord, status: "owned" | "wishlist") => ActionResult
   onDelete: (item: VinylRecord) => ActionResult
   showColumns?: boolean
+  // Single-line row without cover.
+  compact?: boolean
+  // The artist is already shown by a surrounding group heading.
+  hideArtist?: boolean
   onEdit?: (item: VinylRecord) => void
 }
 
 export default function RecordCard({
-  item, isSelected, actionsOpen, onActionsOpenChange, onSelect, onToggleFlag, onChangeStatus, onDelete, showColumns = false, onEdit,
+  item, isSelected, actionsOpen, onActionsOpenChange, onSelect, onToggleFlag, onChangeStatus, onDelete, showColumns = false, compact = false, hideArtist = false, onEdit,
 }: RecordCardProps) {
   const [hovered, setHovered] = useState(false)
   const busyRef = useRef(false)
@@ -48,6 +62,19 @@ export default function RecordCard({
   }
 
   const favoriteLabel = item.favorite ? "Remove from favorites" : "Add to favorites"
+  const padY = compact ? COMPACT_ROW_PADDING_Y : 10
+  // Nested rows sit under an artist row that already names the artist: Compact keeps the columns
+  // aligned with an empty artist cell, List promotes the album to the title.
+  const blankArtistCell = compact && hideArtist && showColumns
+  const columns = compact
+    ? (hideArtist && !showColumns
+      ? COMPACT_COLUMNS_NARROW_NO_ARTIST
+      : (showColumns ? COMPACT_COLUMNS : COMPACT_COLUMNS_NARROW))
+    : (showColumns ? LIST_COLUMNS : `${LIST_COVER_SIZE}px minmax(0, 1fr)`)
+  const ellipsis = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } as const
+  // Narrow rows have no year column, so the year joins the secondary text.
+  const secondary = (hideArtist ? [] : [item.album]).concat(showColumns ? [] : [item.year]).filter(Boolean).join(" • ")
+  const primary = hideArtist ? item.album : item.artist
 
   return (
     <div
@@ -114,7 +141,7 @@ export default function RecordCard({
       onPointerEnter={(event) => { if (event.pointerType === "mouse") setHovered(true) }}
       onPointerLeave={() => setHovered(false)}
     >
-      <div style={{ position: "relative", display: "flex", alignItems: "center", gap: "4px", padding: actionsOpen ? "10px 12px" : `10px ${LIST_ROW_PADDING_RIGHT}px 10px ${LIST_ROW_PADDING_LEFT}px` }}>
+      <div style={{ position: "relative", display: "flex", alignItems: "center", gap: "4px", padding: actionsOpen ? `${padY}px 12px` : `${padY}px ${LIST_ROW_PADDING_RIGHT}px ${padY}px ${LIST_ROW_PADDING_LEFT}px` }}>
         <button
           type="button"
           onClick={() => {
@@ -123,23 +150,36 @@ export default function RecordCard({
           }}
           style={{
             display: "grid",
-            gridTemplateColumns: showColumns ? LIST_COLUMNS : `${LIST_COVER_SIZE}px minmax(0, 1fr)`,
+            gridTemplateColumns: columns,
             columnGap: `${LIST_COLUMN_GAP}px`,
             alignItems: "center",
             flex: 1, minWidth: 0, border: "none", padding: 0, textAlign: "left", background: "transparent", cursor: "pointer", color: colors.textPrimary,
           }}
         >
-          <span style={{ width: `${LIST_COVER_SIZE}px`, height: `${LIST_COVER_SIZE}px`, borderRadius: "8px", background: colors.cover, overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            {getDisplayCover(item)
-              ? <img src={getDisplayCover(item)} alt="" draggable={false} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-              : <span aria-hidden="true" style={{ fontSize: "20px" }}>♪</span>}
-          </span>
-          <span style={{ minWidth: 0 }}>
-            <span style={{ display: "block", fontSize: "16px", fontWeight: "bold", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.album}</span>
-            <span style={{ display: "block", color: colors.textSecondary, fontSize: "13px", marginTop: "3px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-              {(showColumns ? [item.artist] : [item.artist, item.year]).filter(Boolean).join(" • ")}
-            </span>
-          </span>
+          {compact ? (
+            <>
+              {blankArtistCell
+                ? <span aria-hidden="true" />
+                : <span style={{ ...ellipsis, fontSize: "14px", fontWeight: "bold" }}>{primary}</span>}
+              {(blankArtistCell ? item.album : secondary) && (
+                <span style={{ ...ellipsis, color: colors.textSecondary, fontSize: "13px" }}>{blankArtistCell ? item.album : secondary}</span>
+              )}
+            </>
+          ) : (
+            <>
+              <span style={{ width: `${LIST_COVER_SIZE}px`, height: `${LIST_COVER_SIZE}px`, borderRadius: "8px", background: colors.cover, overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                {getDisplayCover(item)
+                  ? <img src={getDisplayCover(item)} alt="" draggable={false} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                  : <span aria-hidden="true" style={{ fontSize: "20px" }}>♪</span>}
+              </span>
+              <span style={{ minWidth: 0 }}>
+                <span style={{ display: "block", fontSize: "16px", fontWeight: "bold", ...ellipsis }}>{primary}</span>
+                {secondary && (
+                  <span style={{ display: "block", color: colors.textSecondary, fontSize: "13px", marginTop: "3px", ...ellipsis }}>{secondary}</span>
+                )}
+              </span>
+            </>
+          )}
           {showColumns && (
             <>
               <span style={{ color: colors.textSecondary, fontSize: "14px" }}>{item.year}</span>

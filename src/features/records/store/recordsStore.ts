@@ -24,6 +24,7 @@ interface RecordsStore {
   moveToCollection: (id: string) => Promise<boolean>
   setCustomCover: (id: string, photo: RecordPhoto | null) => Promise<boolean>
   syncGenre: (id: string, genre: string) => Promise<boolean>
+  setDiscogsArtist: (id: string, artist: { id: number; name: string }) => Promise<boolean>
 }
 
 function getErrorMessage(error: unknown, fallback: string) {
@@ -192,6 +193,27 @@ export const useRecordsStore = create<RecordsStore>((set, get) => ({
         .eq("user_id", userId)
       if (error) throw error
       const apply = (item: VinylRecord): VinylRecord => item.id === id ? { ...item, genre } : item
+      set((state) => ({
+        records: state.records.map(apply),
+        selectedRecord: state.selectedRecord ? apply(state.selectedRecord) : null,
+      }))
+      return true
+    } catch {
+      return false
+    }
+  },
+
+  setDiscogsArtist: async (id, artist) => {
+    const changes = { discogs_artist_id: artist.id, discogs_artist_name: artist.name }
+    try {
+      const userId = await getCurrentUserId()
+      const { error } = await supabase
+        .from("records")
+        .update(changes)
+        .eq("id", id)
+        .eq("user_id", userId)
+      if (error) throw error
+      const apply = (item: VinylRecord): VinylRecord => item.id === id ? { ...item, ...changes } : item
       set((state) => ({
         records: state.records.map(apply),
         selectedRecord: state.selectedRecord ? apply(state.selectedRecord) : null,

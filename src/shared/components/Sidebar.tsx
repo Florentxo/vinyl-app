@@ -1,24 +1,21 @@
 import { useEffect, useState } from "react"
-import { useNavigate, NavLink } from "react-router-dom"
-import { Pencil } from "lucide-react"
+import { NavLink } from "react-router-dom"
+import { LogOut, PanelLeftClose, PanelLeftOpen, Pencil } from "lucide-react"
+
+import AppLogoDialog from "./AppLogoDialog"
+import { navItems } from "./navItems"
 import { useAuthStore } from "../../features/auth/store/authStore"
 import { getAppLogoPath } from "../../features/auth/services/appLogo"
 import { signPaths } from "../../features/records/services/recordPhotos"
-import AppLogoDialog from "./AppLogoDialog"
-import { useIsMobile } from "../hooks/useIsMobile"
-import { colors } from "../../theme"
+import { useSidebarCollapsed } from "../hooks/useSidebarCollapsed"
+import { useSignOut } from "../hooks/useSignOut"
+import "./shell.css"
 
-const menus = [
-  { path: "/collection", label: "Home", icon: "🎵" },
-  { path: "/favorites", label: "Favorites", icon: "★" },
-  { path: "/wishlist", label: "Wishlist", icon: "🎯" },
-]
-
+// Left sidebar for desktop and tablet; phones use MobileTabBar.
 export default function Sidebar() {
-  const isMobile = useIsMobile()
-  const signOut = useAuthStore((state) => state.signOut)
+  const { collapsed, canToggle, toggle } = useSidebarCollapsed()
   const user = useAuthStore((state) => state.user)
-  const navigate = useNavigate()
+  const handleSignOut = useSignOut()
   const [logoDialogOpen, setLogoDialogOpen] = useState(false)
   const [signed, setSigned] = useState<{ path: string; url: string } | null>(null)
   const logoPath = getAppLogoPath(user)
@@ -34,149 +31,51 @@ export default function Sidebar() {
     return () => { cancelled = true }
   }, [logoPath])
 
-  async function handleSignOut() {
-    await signOut()
-    navigate("/login")
-  }
-
-  // =====================
-  // MOBILE — Tab bar en bas
-  // =====================
-
-  if (isMobile) {
-    return (
-      <div style={{
-        position: "fixed",
-        bottom: 0,
-        left: 0,
-        right: 0,
-        height: "65px",
-        background: colors.bgSecondary,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-around",
-        borderTop: `1px solid ${colors.border}`,
-        zIndex: 100,
-      }}>
-        {menus.map((menu) => (
-          <NavLink
-            key={menu.path}
-            to={menu.path}
-            style={({ isActive }) => ({
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              gap: "4px",
-              color: isActive ? colors.accent : colors.textTertiary,
-              textDecoration: "none",
-              fontSize: "11px",
-              flex: 1,
-            })}
-          >
-            <span style={{ fontSize: "22px" }}>{menu.icon}</span>
-            {menu.label}
-          </NavLink>
-        ))}
-
-        <button
-          onClick={handleSignOut}
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            gap: "4px",
-            color: colors.textTertiary,
-            background: "none",
-            border: "none",
-            fontSize: "11px",
-            flex: 1,
-            cursor: "pointer",
-          }}
-        >
-          <span style={{ fontSize: "22px" }}>↪</span>
-          Sign out
-        </button>
-      </div>
-    )
-  }
-
-  // =====================
-  // DESKTOP — Sidebar gauche
-  // =====================
+  // Collapsed items only show an icon, so they carry their name as label and tooltip.
+  const collapsedLabel = (label: string) => collapsed ? { title: label, "aria-label": label } : {}
 
   return (
-    <div style={{
-      width: "100px",
-      background: colors.bgSecondary,
-      padding: "20px 12px",
-      display: "flex",
-      flexDirection: "column",
-      gap: "8px",
-      flexShrink: 0,
-    }}>
-      <div style={{ position: "relative", width: "56px", height: "56px", margin: "0 auto 24px auto", flexShrink: 0 }}>
-        <img
-          src={logoUrl ?? "/icon-192x192.png"}
-          alt="Vinyl Collec'"
-          style={{ width: "56px", height: "56px", borderRadius: "12px", display: "block", objectFit: "cover" }}
-        />
+    <nav aria-label="Main" className={collapsed ? "sidebar sidebar--collapsed" : "sidebar"}>
+      <div className="sidebar__logo">
+        <img src={logoUrl ?? "/icon-192x192.png"} alt="Vinyl Collec'" />
         <button
           type="button"
           onClick={() => setLogoDialogOpen(true)}
           aria-label="Edit logo"
           title="Edit logo"
-          style={{ position: "absolute",                     right: "-2px", bottom: "-2px", width: "16px", height: "16px", display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(0,0,0,0.65)", color: "#fff", border: "none", borderRadius: "50%", cursor: "pointer", padding: 0 }}
+          className="sidebar__logo-edit"
         >
-                    <Pencil size={9} aria-hidden="true" />
+          <Pencil size={9} aria-hidden="true" />
         </button>
       </div>
       {logoDialogOpen && <AppLogoDialog logoUrl={logoUrl} onClose={() => setLogoDialogOpen(false)} />}
 
-      {menus.map((menu) => (
-        <NavLink
-          key={menu.path}
-          to={menu.path}
-          style={({ isActive }) => ({
-            display: "flex",
-            alignItems: "center",
-            gap: "10px",
-            background: isActive ? colors.accent : "transparent",
-            color: isActive ? colors.card : colors.textSecondary,
-            borderRadius: "10px",
-            padding: "10px 12px",
-            fontSize: "14px",
-            cursor: "pointer",
-            transition: "0.2s",
-            textDecoration: "none",
-          })}
-        >
-          <span style={{ fontSize: "16px" }}>{menu.icon}</span>
-          {menu.label}
+      {navItems.map(({ path, label, Icon }) => (
+        <NavLink key={path} to={path} className="sidebar__item sidebar__link" {...collapsedLabel(label)}>
+          <Icon size={18} aria-hidden="true" />
+          {!collapsed && label}
         </NavLink>
       ))}
 
-      <div style={{ flex: 1 }} />
+      <div className="sidebar__spacer" />
 
-      <button
-        onClick={handleSignOut}
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "10px",
-          background: "transparent",
-          color: colors.textTertiary,
-          border: "none",
-          borderRadius: "10px",
-          padding: "10px 12px",
-          fontSize: "14px",
-          cursor: "pointer",
-          transition: "0.2s",
-          width: "100%",
-        }}
-      >
-        <span style={{ fontSize: "16px" }}>↪</span>
-        Sign out
+      {canToggle && (
+        <button
+          type="button"
+          onClick={toggle}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          className="sidebar__item"
+        >
+          {collapsed ? <PanelLeftOpen size={18} aria-hidden="true" /> : <PanelLeftClose size={18} aria-hidden="true" />}
+          {!collapsed && "Collapse"}
+        </button>
+      )}
+
+      <button type="button" onClick={handleSignOut} className="sidebar__item" {...collapsedLabel("Sign out")}>
+        <LogOut size={18} aria-hidden="true" />
+        {!collapsed && "Sign out"}
       </button>
-    </div>
+    </nav>
   )
 }
