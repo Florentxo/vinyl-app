@@ -1,4 +1,5 @@
 import { useState } from "react"
+import type { FormEvent } from "react"
 import { useNavigate, Link } from "react-router-dom"
 import { useAuthStore } from "../store/authStore"
 import { APP_NAME } from "../../../config"
@@ -9,46 +10,68 @@ export default function LoginView() {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [error, setError] = useState(authUrlError)
+  const [submitting, setSubmitting] = useState(false)
 
   const signIn = useAuthStore((state) => state.signIn)
   const navigate = useNavigate()
 
-  async function handleSubmit() {
-    if (!email.trim() || !password.trim()) return
-    const error = await signIn(email, password)
-    if (error) {
-      setError(error)
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (submitting) return
+    // Read the fields from the form: browser autofill does not always trigger onChange.
+    const form = new FormData(event.currentTarget)
+    const emailValue = String(form.get("email") ?? "").trim()
+    const passwordValue = String(form.get("password") ?? "")
+    if (!emailValue || !passwordValue.trim()) {
+      setError("Enter your email and password.")
       return
     }
-    navigate("/collection")
+    setError("")
+    setSubmitting(true)
+    try {
+      const error = await signIn(emailValue, passwordValue)
+      if (error) {
+        setError(error)
+        return
+      }
+      navigate("/collection")
+    } catch {
+      setError("Could not reach the server. Check your connection and try again.")
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
     <div style={containerStyle}>
-      <div style={cardStyle}>
+      <form onSubmit={handleSubmit} style={cardStyle}>
         <h1 style={titleStyle}>{APP_NAME}</h1>
         <p style={subtitleStyle}>Sign in to your account</p>
 
-        {error && <div style={errorStyle}>{error}</div>}
+        {error && <div role="alert" style={errorStyle}>{error}</div>}
 
         <input
           type="email"
+          name="email"
           placeholder="Email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           style={inputStyle}
+          autoComplete="email"
         />
 
         <input
           type="password"
+          name="password"
           placeholder="Password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           style={inputStyle}
+          autoComplete="current-password"
         />
 
-        <button onClick={handleSubmit} style={buttonStyle}>
-          Sign in
+        <button type="submit" disabled={submitting} style={buttonStyle}>
+          {submitting ? "Signing in..." : "Sign in"}
         </button>
 
         <p style={linkStyle}>
@@ -57,7 +80,7 @@ export default function LoginView() {
             Sign up
           </Link>
         </p>
-      </div>
+      </form>
     </div>
   )
 }

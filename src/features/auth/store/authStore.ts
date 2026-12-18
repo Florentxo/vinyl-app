@@ -29,8 +29,11 @@ export const useAuthStore = create<AuthStore>((set) => ({
   setUser: (user) => set({ user }),
 
   signUp: async (email, password) => {
-    const { error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } })
-    return error ? error.message : null
+    const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } })
+    if (error) return error.message
+    // For an address that is already registered Supabase answers success without sending any mail.
+    if (data.user && data.user.identities?.length === 0) return "An account already exists with this email. Sign in instead."
+    return null
   },
 
   signIn: async (email, password) => {

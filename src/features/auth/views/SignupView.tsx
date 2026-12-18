@@ -1,4 +1,5 @@
 import { useState } from "react"
+import type { FormEvent } from "react"
 import { useNavigate, Link } from "react-router-dom"
 import { useAuthStore } from "../store/authStore"
 import { APP_NAME } from "../../../config"
@@ -9,53 +10,75 @@ export default function SignupView() {
   const [password, setPassword] = useState("")
   const [error, setError] = useState("")
   const [success, setSuccess] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
 
   const signUp = useAuthStore((state) => state.signUp)
   const navigate = useNavigate()
 
-  async function handleSubmit() {
-    if (!email.trim() || !password.trim()) return
-    const error = await signUp(email, password)
-    if (error) {
-      setError(error)
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (submitting) return
+    // Read the fields from the form: browser autofill does not always trigger onChange.
+    const form = new FormData(event.currentTarget)
+    const emailValue = String(form.get("email") ?? "").trim()
+    const passwordValue = String(form.get("password") ?? "")
+    if (!emailValue || !passwordValue.trim()) {
+      setError("Enter your email and a password.")
       return
     }
-    setSuccess(true)
-    setTimeout(() => navigate("/login"), 2000)
+    setError("")
+    setSubmitting(true)
+    try {
+      const error = await signUp(emailValue, passwordValue)
+      if (error) {
+        setError(error)
+        return
+      }
+      setSuccess(true)
+      setTimeout(() => navigate("/login"), 2000)
+    } catch {
+      setError("Could not reach the server. Check your connection and try again.")
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
     <div style={containerStyle}>
-      <div style={cardStyle}>
+      <form onSubmit={handleSubmit} style={cardStyle}>
         <h1 style={titleStyle}>{APP_NAME}</h1>
         <p style={subtitleStyle}>Create your account</p>
 
-        {error && <div style={errorStyle}>{error}</div>}
+        {error && <div role="alert" style={errorStyle}>{error}</div>}
 
         {success && (
-          <div style={successStyle}>
+          <div role="status" style={successStyle}>
             Account created! Check your email to confirm.
           </div>
         )}
 
         <input
           type="email"
+          name="email"
           placeholder="Email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           style={inputStyle}
+          autoComplete="email"
         />
 
         <input
           type="password"
+          name="password"
           placeholder="Password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           style={inputStyle}
+          autoComplete="new-password"
         />
 
-        <button onClick={handleSubmit} style={buttonStyle}>
-          Sign up
+        <button type="submit" disabled={submitting} style={buttonStyle}>
+          {submitting ? "Signing up..." : "Sign up"}
         </button>
 
         <p style={linkStyle}>
@@ -64,7 +87,7 @@ export default function SignupView() {
             Sign in
           </Link>
         </p>
-      </div>
+      </form>
     </div>
   )
 }
